@@ -1,29 +1,28 @@
 """Logs estructurados en JSON: una línea por evento, lista para la plataforma de monitoreo."""
 
-from pythonjsonlogger.core import RESERVED_ATTRS
-from pythonjsonlogger.json import JsonFormatter
+from pythonjsonlogger.json import JsonFormatter as _BaseJsonFormatter
+
+# Nombres de salida que pide el checklist (timestamp, level, logger, message).
+RENAME_FIELDS = {
+    "levelname": "level",
+    "name": "logger",
+    "exc_info": "exception",
+}
 
 
-class AppJsonFormatter(JsonFormatter):
-    """Formato JSON con los nombres de campo de la app.
+class JsonFormatter(_BaseJsonFormatter):
+    """Formatter JSON basado en python-json-logger.
 
-    Los atributos que se pasan con `extra=` (method, path, status_code, duration_ms,
-    in_flight, etc.) se copian solos al JSON: no hace falta listarlos.
+    Los campos que el middleware pasa con `extra=` (method, path, status_code,
+    duration_ms) se incluyen solos: python-json-logger agrega los extras.
     """
 
-    def __init__(self) -> None:
-        super().__init__(
-            fmt="%(levelname)s %(name)s %(message)s",
-            rename_fields={
-                "levelname": "level",
-                "name": "logger",
-                "exc_info": "exception",
-            },
-            timestamp=True,
-            json_ensure_ascii=False,
-            # uvicorn agrega una plantilla con colores (ANSI) que no aporta nada al log.
-            reserved_attrs=(*RESERVED_ATTRS, "color_message"),
-        )
+    def __init__(self, *args, **kwargs):
+        # `fmt` indica qué atributos base del LogRecord entran al JSON.
+        kwargs.setdefault("fmt", "%(levelname)s %(name)s %(message)s")
+        kwargs.setdefault("rename_fields", RENAME_FIELDS)
+        kwargs.setdefault("timestamp", True)
+        super().__init__(*args, **kwargs)
 
 
 def build_log_config(level: str) -> dict:
@@ -31,7 +30,7 @@ def build_log_config(level: str) -> dict:
     return {
         "version": 1,
         "disable_existing_loggers": False,
-        "formatters": {"json": {"()": AppJsonFormatter}},
+        "formatters": {"json": {"()": JsonFormatter}},
         "handlers": {
             "stdout": {
                 "class": "logging.StreamHandler",
