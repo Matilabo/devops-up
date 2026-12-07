@@ -1,28 +1,28 @@
 """Logs estructurados en JSON: una línea por evento, lista para la plataforma de monitoreo."""
 
-import json
-import logging
-from datetime import datetime, timezone
+from pythonjsonlogger.json import JsonFormatter as _BaseJsonFormatter
 
-# Atributos que se pasan con `extra=` y se copian al JSON.
-EXTRA_FIELDS = ("method", "path", "status_code", "duration_ms")
+# Nombres de salida que pide el checklist (timestamp, level, logger, message).
+RENAME_FIELDS = {
+    "levelname": "level",
+    "name": "logger",
+    "exc_info": "exception",
+}
 
 
-class JsonFormatter(logging.Formatter):
-    def format(self, record: logging.LogRecord) -> str:
-        timestamp = datetime.fromtimestamp(record.created, tz=timezone.utc)
-        event = {
-            "timestamp": timestamp.isoformat(timespec="milliseconds"),
-            "level": record.levelname,
-            "logger": record.name,
-            "message": record.getMessage(),
-        }
-        for field in EXTRA_FIELDS:
-            if hasattr(record, field):
-                event[field] = getattr(record, field)
-        if record.exc_info:
-            event["exception"] = self.formatException(record.exc_info)
-        return json.dumps(event, ensure_ascii=False)
+class JsonFormatter(_BaseJsonFormatter):
+    """Formatter JSON basado en python-json-logger.
+
+    Los campos que el middleware pasa con `extra=` (method, path, status_code,
+    duration_ms) se incluyen solos: python-json-logger agrega los extras.
+    """
+
+    def __init__(self, *args, **kwargs):
+        # `fmt` indica qué atributos base del LogRecord entran al JSON.
+        kwargs.setdefault("fmt", "%(levelname)s %(name)s %(message)s")
+        kwargs.setdefault("rename_fields", RENAME_FIELDS)
+        kwargs.setdefault("timestamp", True)
+        super().__init__(*args, **kwargs)
 
 
 def build_log_config(level: str) -> dict:
