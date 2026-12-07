@@ -1,5 +1,6 @@
 """Logs estructurados en JSON: una línea por evento, lista para la plataforma de monitoreo."""
 
+from pythonjsonlogger.core import RESERVED_ATTRS
 from pythonjsonlogger.json import JsonFormatter as _BaseJsonFormatter
 
 # Nombres de salida que pide el checklist (timestamp, level, logger, message).
@@ -8,6 +9,9 @@ RENAME_FIELDS = {
     "name": "logger",
     "exc_info": "exception",
 }
+
+# uvicorn pasa `color_message` como extra: es el mismo mensaje con códigos de color ANSI.
+SKIPPED_FIELDS = [*RESERVED_ATTRS, "color_message"]
 
 
 class JsonFormatter(_BaseJsonFormatter):
@@ -21,6 +25,7 @@ class JsonFormatter(_BaseJsonFormatter):
         # `fmt` indica qué atributos base del LogRecord entran al JSON.
         kwargs.setdefault("fmt", "%(levelname)s %(name)s %(message)s")
         kwargs.setdefault("rename_fields", RENAME_FIELDS)
+        kwargs.setdefault("reserved_attrs", SKIPPED_FIELDS)
         kwargs.setdefault("timestamp", True)
         super().__init__(*args, **kwargs)
 

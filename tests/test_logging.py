@@ -48,6 +48,15 @@ def test_omite_campos_que_no_vienen_en_el_evento():
     assert "status_code" not in event
 
 
+def test_omite_el_mensaje_con_colores_de_uvicorn():
+    record = make_record(color_message="Started server process [\x1b[36m%d\x1b[0m]")
+
+    event = json.loads(JsonFormatter().format(record))
+
+    assert "color_message" not in event
+    assert event["message"] == "GET /containers -> 200"
+
+
 def test_incluye_la_excepcion_si_existe():
     try:
         raise ValueError("boom")
